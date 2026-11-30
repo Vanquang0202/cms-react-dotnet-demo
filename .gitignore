@@ -1,0 +1,22 @@
+# Frontend
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+
+# Backend
+bin/
+obj/
+.vs/
+.idea/
+
+# Database SQLite
+*.db
+*.db-wal
+*.db-shm
+
+# Local configuration
+.vscode/
+*.user
+*.suo
