@@ -1,6 +1,7 @@
 using CategoryDemo.Api.Data;
 using CategoryDemo.Api.DTOs;
 using CategoryDemo.Api.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,9 @@ namespace CategoryDemo.Api.Controllers;
 // ASP.NET Core chọn action theo HTTP method và đường dẫn. [ApiController] trả 400 nếu binding hoặc validation thất bại.
 [ApiController]
 [Route("api/categories")]
+// B1: Middleware kiểm tra cookie. Chưa đăng nhập thì trả 401.
+// B2: Cả Admin và User được đọc. Tài khoản thiếu vai trò phù hợp nhận 403.
+[Authorize(Roles = "Admin,User")]
 public sealed class CategoriesController : ControllerBase
 {
     private const int SqliteUniqueConstraintError = 2067;
@@ -66,6 +70,8 @@ public sealed class CategoriesController : ControllerBase
     }
 
     /// <summary>POST nhận dữ liệu form, ghi danh mục mới và trả HTTP 201 hoặc 409 nếu trùng mã.</summary>
+    // B3: API ghi còn yêu cầu Admin. User nhận 403 trước khi action chạy.
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<CategoryResponse>> Create(CategoryRequest request)
     {
@@ -94,6 +100,8 @@ public sealed class CategoriesController : ControllerBase
 
     /// <summary>PUT theo ID để sửa thông tin hoặc chỉ đổi IsActive. Thành công trả HTTP 204.</summary>
     // Task<IActionResult> biểu diễn thao tác bất đồng bộ trả về một kết quả HTTP.
+    // B3: API ghi còn yêu cầu Admin. User nhận 403 trước khi action chạy.
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, CategoryUpdateRequest request)
     {

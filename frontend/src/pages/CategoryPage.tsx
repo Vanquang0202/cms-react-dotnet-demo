@@ -18,7 +18,8 @@ function NoticeBanner({ notice, onClose }: { notice: Notice; onClose: () => void
 }
 
 /** Trang danh mục do main.tsx render. Điều phối bảng, hộp thoại và các lời gọi categoryApi. */
-export function CategoryPage() {
+export function CategoryPage({ canManage }: { canManage: boolean }) {
+  // B1: App truyền quyền hiển thị từ thông tin phiên. Backend tự kiểm tra quyền khi ghi.
   // useState giữ dữ liệu giữa các lần render. Hàm set yêu cầu React render với giá trị mới.
   // draft là từ khóa đang nhập, search là từ khóa đã gửi, revision yêu cầu tải lại bảng.
   const [rows, setRows] = useState<Category[]>([])
@@ -119,7 +120,7 @@ export function CategoryPage() {
   /** CategoryForm gọi với dữ liệu đã kiểm tra. Chờ POST hoặc PUT, rồi cập nhật giao diện. */
   async function save(input: CategoryInput) {
     // B1: Chỉ lưu khi form đang mở. Khóa nút lưu và xóa thông báo cũ.
-    if (!editor) return
+    if (!canManage || !editor) return
     setPending(true)
     setNotice(null)
     try {
@@ -150,7 +151,7 @@ export function CategoryPage() {
   /** Chỉ nút xác nhận gọi hàm này. PUT gửi IsActive mới cho ID của dòng đang chọn. */
   async function confirmStatus() {
     // B1: Chặn xác nhận lặp và tính trạng thái ngược với dòng đã chọn.
-    if (!statusTarget || pending || toggling.current) return
+    if (!canManage || !statusTarget || pending || toggling.current) return
     toggling.current = true
     const { id, isActive: wasActive } = statusTarget
     const isActive = !wasActive
@@ -183,9 +184,10 @@ export function CategoryPage() {
     <main>
       <header>
         <h1>Danh mục bài viết</h1>
-        <button disabled={pending} onClick={() => { setNotice(null); setEditor({ category: null }) }}>
+        {/* B2: Chỉ Admin thấy thao tác thêm, sửa và công tắc. User đọc trạng thái dạng chữ. */}
+        {canManage && <button disabled={pending} onClick={() => { setNotice(null); setEditor({ category: null }) }}>
           Thêm danh mục
-        </button>
+        </button>}
       </header>
       <section aria-label="Danh sách danh mục">
         <form className="search" onSubmit={applySearch}>
@@ -201,32 +203,32 @@ export function CategoryPage() {
         {/* Bảng đọc từ rows. Mỗi phần tử trở thành một hàng qua map. */}
         {!loading && !listFailed && <div className="table-scroll">
           <table>
-            <thead><tr><th>Mã</th><th>Tên</th><th>Mô tả</th><th>Ngày tạo</th><th>Thao tác</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th>Mã</th><th>Tên</th><th>Mô tả</th><th>Ngày tạo</th>{canManage && <th>Thao tác</th>}<th>Trạng thái</th></tr></thead>
             <tbody>{rows.length ? rows.map(category => <tr key={category.id}>
               <td className="code">{category.code}</td><td>{category.name}</td>
               <td>{category.description || '—'}</td>
               <td>{new Date(category.createdAt.endsWith('Z') ? category.createdAt : category.createdAt + 'Z').toLocaleString('vi-VN')}</td>
-              <td>
+              {canManage && <td>
                 <button className="secondary" disabled={pending} onClick={() => void openEdit(category.id)}>Sửa</button>
-              </td>
+              </td>}
               <td>
                 {/* onClick chỉ chọn dòng để mở xác nhận. PUT chạy khi bấm nút xác nhận. */}
-                <button type="button" className="status-switch" role="switch"
+                {canManage ? <button type="button" className="status-switch" role="switch"
                   aria-label={`Trạng thái ${category.name}`} aria-checked={category.isActive}
                   disabled={pending} onClick={() => { setNotice(null); setStatusTarget(category) }}>
                   <span className="status-switch-track" aria-hidden="true" />
                   {category.isActive ? 'Bật' : 'Tắt'}
-                </button>
+                </button> : category.isActive ? 'Bật' : 'Tắt'}
               </td>
-            </tr>) : <tr><td colSpan={6} className="empty">{search ? 'Không tìm thấy danh mục.' : 'Chưa có danh mục.'}</td></tr>}</tbody>
+            </tr>) : <tr><td colSpan={canManage ? 6 : 5} className="empty">{search ? 'Không tìm thấy danh mục.' : 'Chưa có danh mục.'}</td></tr>}</tbody>
           </table>
         </div>}
       </section>
       <dialog ref={dialog} aria-labelledby={statusTarget ? 'confirm-status-title' : undefined}
         onCancel={event => { event.preventDefault(); closeDialog() }}>
-        {editor && <CategoryForm category={editor.category} pending={pending} feedback={dialogFeedback} onValidationError={showDialogError}
+        {canManage && editor && <CategoryForm category={editor.category} pending={pending} feedback={dialogFeedback} onValidationError={showDialogError}
           onCancel={closeDialog} onSave={save} />}
-        {statusTarget && <>
+        {canManage && statusTarget && <>
           <h2 id="confirm-status-title">Xác nhận {statusTarget.isActive ? 'tắt' : 'bật'} danh mục</h2>
           <p>Bạn có chắc muốn {statusTarget.isActive ? 'tắt' : 'bật lại'} danh mục {statusTarget.name} không?</p>
           {dialogFeedback}

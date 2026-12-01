@@ -49,3 +49,21 @@ Các mục dưới đây dùng `frontend/src/pages/CategoryPage.tsx`, `frontend/
 ## Thông báo
 
 `CategoryPage` hiển thị thông báo thành công sau khi API trả kết quả. Effect theo dõi `notice` tự ẩn thông báo thành công sau **3 giây** và lỗi sau **5 giây**. Bấm **X** để đóng ngay. Timer được dọn khi thông báo đổi hoặc khi rời trang.
+
+## CORS và phiên đăng nhập
+
+- **B1.** Trình duyệt có thể gửi OPTIONS trước request khác origin. `UseCors` xử lý đối chiếu origin trước xác thực. Origin khớp mới nhận header CORS và cho phép credentials.
+- **B2.** Form gọi `sessionApi.login`. Hàm `request` lấy CSRF token và gửi token trong header `X-CSRF-TOKEN` cùng cookie. `AuthController.Login` dùng Identity kiểm tra mật khẩu với hash. Đúng thì cấp cookie và trả 204. Sai thì trả 401.
+- **B3.** `App` gọi `GET /api/auth/session` sau login và khi refresh. Cookie hợp lệ thì trả email và quyền Admin. Cookie hết hạn hoặc đã thu hồi thì trả 401.
+- **B4.** `AuthController.Logout` đổi security stamp và xóa cookie. Cookie cũ cũng bị từ chối ở request tiếp theo.
+
+## Đăng ký và tạo User
+
+- **B1.** `AccountPage.submit` gửi email và mật khẩu. Đăng ký gọi `POST /api/auth/register`. Admin tạo User qua `POST /api/users`.
+- **B2.** Đăng ký công khai có CSRF và rate limit. API Admin kiểm tra phiên và role trước khi vào action. Thiếu phiên trả 401, thiếu role trả 403.
+- **B3.** `AccountCreation.CreateUserAsync` dùng Identity để kiểm tra và hash mật khẩu, rồi ghi User và role User trong cùng transaction. Trả 201 với ID, email và quyền. Mã lỗi trùng email là 409.
+
+## Gọi API danh mục cần xác thực
+
+- **B1.** `categoryApi.create`, `update` và `updateStatus` dùng chung hàm `request` để gửi cookie và CSRF token.
+- **B2.** ASP.NET Core kiểm tra cookie và vai trò trước khi chạy action. Admin và User được đọc danh mục. POST và PUT yêu cầu Admin. Thiếu phiên trả 401 và React quay về đăng nhập. User gọi API ghi nhận 403. Nếu CSRF sai, request bị từ chối trước khi ghi SQLite.
