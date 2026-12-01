@@ -61,3 +61,9 @@ fieldset { display: grid; gap: 13px; padding: 0; border: 0; margin: 0; min-width
 fieldset label { display: grid; gap: 4px; font-weight: 600; }
 fieldset .check { display: flex; align-items: center; }
 @media (max-width: 600px) { main { width: calc(100% - 20px); margin: 24px auto; } section { padding: 12px; } }
+
+.account-bar { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 20px; }
+.account-panel { max-width: 430px; background: white; border: 1px solid #dce6e0; border-radius: 14px; padding: 24px; }
+.account-panel > button { margin-top: 12px; }
+.account-form > button { margin-top: 14px; }
+.account-message { max-width: 1120px; margin: 12px auto; }

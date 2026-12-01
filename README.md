@@ -41,7 +41,7 @@ Cần .NET 8 SDK x64, Node.js và npm. Chạy các lệnh từ thư mục gốc 
 
 **Backend**
 
-Nếu chạy lần đầu và chưa có `backend/categories.db`, tạo database local:
+Chạy migration lần đầu hoặc sau khi cập nhật code:
 
 ```powershell
 dotnet tool restore
@@ -81,3 +81,30 @@ Mở `http://localhost:5173`. Frontend mặc định gọi API ở cổng `5080`
 ## Luồng xử lý
 
 `CategoryPage` gọi HTTP qua `categoryApi`. `CategoriesController` nhận request và dùng `CategoryDbContext` để đọc hoặc ghi bảng `Categories` trong SQLite. Sau khi lưu thành công, trang tải lại danh sách.
+
+## Xác thực và cấu hình khi deploy
+
+Frontend mở màn đăng nhập trước khi vào trang danh mục. Admin và User đều xem và tìm kiếm được danh mục. Chỉ Admin được thêm, sửa, bật/tắt danh mục và tạo tài khoản User.
+
+- Development lấy origin local từ `backend/appsettings.json`. Mở FE và API bằng cùng hostname, ví dụ đều dùng `localhost`.
+- Production lấy origin từ `backend/appsettings.Production.json`. Thay `https://cms.example.com` bằng origin FE thật, gồm scheme, hostname và port nếu có. Dùng HTTPS cho FE lẫn API. Nếu cùng origin, FE mặc định gọi đường dẫn tương đối. Nếu khác origin, đặt `VITE_API_BASE_URL` lúc build FE.
+- Identity dùng cookie HttpOnly. API ghi cần token CSRF lấy từ `GET /api/auth/csrf`. React gửi cookie bằng `credentials: 'include'`. Cookie Production có Secure và SameSite=None. Nên deploy cùng site vì trình duyệt có thể chặn cookie bên thứ ba.
+- Khi cập nhật từ bản cũ, chạy `dotnet ef database update --project backend --startup-project backend` từ thư mục gốc để thêm bảng Identity. Migration giữ dữ liệu danh mục và chỉ thêm role Admin/User. Tài khoản đăng ký luôn là User.
+
+### Tạo Admin local
+
+Chạy migration trước. Tại thư mục `backend`, nhập email mới và mật khẩu đủ mạnh. Hai biến chỉ tồn tại trong phiên PowerShell hiện tại.
+
+```powershell
+$env:DemoAdmin__Email = Read-Host 'Email Admin'
+$env:DemoAdmin__Password = Read-Host 'Mật khẩu Admin' -MaskInput
+try {
+    dotnet run -- --provision-admin
+} finally {
+    Remove-Item Env:DemoAdmin__Email, Env:DemoAdmin__Password
+}
+```
+
+Lệnh chỉ tạo Admin mới. Đăng nhập bằng tài khoản đó để thấy nút tạo User. API `POST /api/users` trả 401 nếu thiếu phiên và 403 nếu thiếu role Admin.
+
+Demo chưa xác minh email, khôi phục mật khẩu hoặc MFA. Đăng ký/đăng nhập giới hạn 8 lượt/phút theo IP và endpoint trong từng tiến trình. Một tài khoản có thể bị khóa tạm khi nhập sai nhiều lần. Đăng xuất thu hồi mọi phiên của tài khoản. Mỗi request có cookie đọc lại security stamp từ DB. Khi deploy nhiều instance, cần lưu và chia sẻ khóa Data Protection phù hợp.
